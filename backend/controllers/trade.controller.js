@@ -2,6 +2,8 @@ const { executeBuy, executeSell } = require("../services/tradeEngine");
 const { calcPortfolioSummary } = require("../utils/calculations");
 const Portfolio = require("../models/Portfolio.model");
 const Trade = require("../models/Trade.model");
+const Position = require("../models/Position.model");
+const Option = require("../models/Option.model");
 
 async function placeBuy(req, res) {
   try {
@@ -79,18 +81,23 @@ async function getTradeHistory(req, res) {
 async function resetPortfolio(req, res) {
   try {
     const userId = req.user.id;
-    await Trade.deleteMany({ userId });
-    await Portfolio.findOneAndUpdate({ userId }, {
-      cashBalance: 10000,
-      btcHolding: 0,
-      avgBuyPrice: 0,
-      totalBtcBought: 0,
-      totalCostPaid: 0,
-      realizedPnl: 0,
-      unrealizedPnl: 0,
-      totalPnl: 0,
+    const portfolio = await Portfolio.findOne({ userId });
+    if (!portfolio) return res.status(404).json({ status: "error", message: "Portfolio not found" });
+
+    await Promise.all([
+      Trade.deleteMany({ userId }),
+      Position.deleteMany({ userId }),
+      Option.deleteMany({ userId }),
+    ]);
+
+    Object.assign(portfolio, {
+      cashBalance: portfolio.totalCapital, // keeps any referral bonus
+      btcHolding: 0, avgBuyPrice: 0, totalBtcBought: 0, totalCostPaid: 0,
+      realizedPnl: 0, unrealizedPnl: 0, totalPnl: 0,
     });
-    return res.status(200).json({ status: "success", message: "Portfolio reset to $10,000" });
+    await portfolio.save();
+
+    return res.status(200).json({ status: "success", message: "Portfolio reset" });
   } catch (err) {
     console.error("resetPortfolio error:", err);
     return res.status(500).json({ status: "error", message: "Internal server error" });

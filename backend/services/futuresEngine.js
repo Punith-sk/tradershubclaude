@@ -13,6 +13,7 @@ async function fetchPrice(symbol = "BTCUSDT") {
       const res = await fetch(
         `https://api.binance.com/api/v3/ticker/bookTicker?symbol=${symbol}`
       );
+      if (!res.ok) throw new Error(`Binance API ${res.status}`);
       const data = await res.json();
       return {
         bid: parseFloat(data.bidPrice),
@@ -20,7 +21,10 @@ async function fetchPrice(symbol = "BTCUSDT") {
         ltp: (parseFloat(data.bidPrice) + parseFloat(data.askPrice)) / 2,
       };
     } catch (err) {
-      if (attempt === MAX_RETRIES) return null;
+      if (attempt === MAX_RETRIES) {
+        console.error("fetchPrice failed:", symbol, err.message);
+        return null;
+      }
       await new Promise((r) => setTimeout(r, 300 * attempt));
     }
   }
