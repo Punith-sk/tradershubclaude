@@ -1,6 +1,0 @@
-{
-  "buildCommand": "npm install --legacy-peer-deps && npm run build",
-  "outputDirectory": "dist",
-  "framework": null,
-  "installCommand": "echo skip"
-}
