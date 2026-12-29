@@ -61,7 +61,7 @@ async function getMyProfile(req, res) {
         joinedAt: user.createdAt,
         referralCode: user.referralCode,
         referralCount: user.referralCount || 0,
-        referralLink: `${req.headers.origin || "https://tradershub.app"}/ref/${user.referralCode}`,
+        referralLink: `${req.headers.origin || "https://tradershub.app"}/?ref=${user.referralCode}`,
         stats: {
           totalPnl: +totalPnl.toFixed(2),
           returnPct,

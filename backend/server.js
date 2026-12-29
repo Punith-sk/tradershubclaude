@@ -14,7 +14,7 @@ const profileRoutes = require("./routes/profile.routes");
 const app = express();
 
 app.use(cors({
-  origin: "*",
+  origin: [process.env.CLIENT_ORIGIN, "http://localhost:5173"].filter(Boolean),
   methods: ["GET", "POST", "PUT", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));

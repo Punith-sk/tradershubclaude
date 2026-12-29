@@ -20,9 +20,10 @@ const NAV_ITEMS = [
 
 function AppContent() {
   const { isLoggedIn, logout } = useAuth();
-  const [page, setPage] = useState("login");
+  const hasRef = new URLSearchParams(window.location.search).has("ref");
+  const [page, setPage] = useState(hasRef ? "register" : "login");
   const [activePage, setActivePage] = useState("dashboard");
-  const [showLanding, setShowLanding] = useState(true);
+  const [showLanding, setShowLanding] = useState(!hasRef);
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (!isLoggedIn && showLanding) {
