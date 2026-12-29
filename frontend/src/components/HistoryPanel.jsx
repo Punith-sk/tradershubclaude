@@ -75,8 +75,8 @@ export default function HistoryPanel({ refreshTrigger }) {
     const currentPrice = livePrice[p.symbol] || p.entryPrice;
     const livePnl = p.status === "OPEN"
       ? p.direction === "LONG"
-        ? ((currentPrice - p.entryPrice) * p.quantity * 10).toFixed(2)
-        : ((p.entryPrice - currentPrice) * p.quantity * 10).toFixed(2)
+        ? ((currentPrice - p.entryPrice) * p.quantity).toFixed(2)
+        : ((p.entryPrice - currentPrice) * p.quantity).toFixed(2)
       : null;
     const isOpen = p.status === "OPEN";
 
