@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
+import StrategyBuilder from "./StrategyBuilder";
 
 export default function OptionsChain() {
   const [expiries, setExpiries] = useState([]);
@@ -204,6 +205,9 @@ export default function OptionsChain() {
           </table>
         )}
       </div>
+
+<StrategyBuilder key={selectedExpiry?.timestamp} chain={chain} />
+      
 {/* Open Options Positions */}
 {openOptions.length > 0 && (
   <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "10px", padding: "1.25rem", marginBottom: "1.5rem" }}>
