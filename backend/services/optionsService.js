@@ -23,92 +23,68 @@ async function getExpiries() {
 }
 
 // Get options chain for a specific expiry
+
+// ... keep your existing DERIBIT_BASE and getExpiries function at the top ...
+
+async function getJson(path) {
+  const data = await (await fetch(`${DERIBIT_BASE}/${path}`)).json();
+  if (!data.result) throw new Error(data.error?.message || "Deribit error");
+  return data.result;
+}
+
+const pdf = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+function cdf(x) { // normal distribution, approximation
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const p = pdf(x) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x > 0 ? 1 - p : p;
+}
+
 async function getOptionsChain(expiryTimestamp) {
-  // Get all instruments for this expiry
-  const res = await fetch(
-    `${DERIBIT_BASE}/get_instruments?currency=BTC&kind=option&expired=false`
-  );
-  const data = await res.json();
+  const expiry = parseInt(expiryTimestamp);
+  const [all, summaries, index] = await Promise.all([
+    getJson("get_instruments?currency=BTC&kind=option&expired=false"),
+    getJson("get_book_summary_by_currency?currency=BTC&kind=option"),
+    getJson("get_index_price?index_name=btc_usd"),
+  ]);
+  const btcPrice = index.index_price;
+  const quotes = new Map(summaries.map(s => [s.instrument_name, s]));
+  const instruments = all.filter(i => i.expiration_timestamp === expiry
+    && i.strike >= btcPrice * 0.8 && i.strike <= btcPrice * 1.2);
 
-  const instruments = data.result.filter(
-    i => i.expiration_timestamp === parseInt(expiryTimestamp)
-  );
+  const T = Math.max(expiry - Date.now(), 60000) / (365 * 24 * 3600 * 1000);
+  const usd = v => (v ? +(v * btcPrice).toFixed(2) : 0);
 
-  if (instruments.length === 0) return [];
+  function build(inst) {
+    const q = inst && quotes.get(inst.instrument_name);
+    if (!q) return null;
+    const S = q.underlying_price || btcPrice;
+    const v = (q.mark_iv || 0) / 100;
+    const d1 = v > 0 ? (Math.log(S / inst.strike) + (v * v / 2) * T) / (v * Math.sqrt(T)) : 0;
+    return {
+      instrument: inst.instrument_name,
+      iv: +(q.mark_iv || 0).toFixed(2),
+      delta: +(inst.option_type === "call" ? cdf(d1) : cdf(d1) - 1).toFixed(4),
+      gamma: v > 0 ? +(pdf(d1) / (S * v * Math.sqrt(T))).toFixed(6) : 0,
+      theta: +(-S * pdf(d1) * v / (2 * Math.sqrt(T)) / 365).toFixed(4),
+      vega: +(S * pdf(d1) * Math.sqrt(T) / 100).toFixed(4),
+      markPrice: usd(q.mark_price),
+      bestBid: usd(q.bid_price),
+      bestAsk: usd(q.ask_price),
+      volume: q.volume || 0,
+      openInterest: q.open_interest || 0,
+    };
+  }
 
-  // Get current BTC price
-  const priceRes = await fetch(
-    `${DERIBIT_BASE}/get_index_price?index_name=btc_usd`
-  );
-  const priceData = await priceRes.json();
-  const btcPrice = priceData.result.index_price;
+  const strikes = [...new Set(instruments.map(i => i.strike))].sort((a, b) => a - b);
+  const atm = strikes.reduce((best, s) => Math.abs(s - btcPrice) < Math.abs(best - btcPrice) ? s : best, strikes[0]);
+  const chain = strikes.map(strike => ({
+    strike,
+    isATM: strike === atm,
+    call: build(instruments.find(i => i.strike === strike && i.option_type === "call")),
+    put: build(instruments.find(i => i.strike === strike && i.option_type === "put")),
+  }));
 
-  // Get unique strikes — filter to ATM range (±20% from current price)
-  const strikes = [...new Set(instruments.map(i => i.strike))]
-    .filter(s => s >= btcPrice * 0.8 && s <= btcPrice * 1.2)
-    .sort((a, b) => a - b);
-
-  // Fetch ticker data for each instrument
-  const chain = await Promise.all(
-    strikes.map(async (strike) => {
-      const call = instruments.find(i => i.strike === strike && i.option_type === "call");
-      const put = instruments.find(i => i.strike === strike && i.option_type === "put");
-
-      let callData = null;
-      let putData = null;
-
-      if (call) {
-        try {
-          const r = await fetch(`${DERIBIT_BASE}/get_order_book?instrument_name=${call.instrument_name}&depth=1`);
-          const d = await r.json();
-          const ob = d.result;
-          callData = {
-            instrument: call.instrument_name,
-            iv: ob.mark_iv ? +ob.mark_iv.toFixed(2) : 0,
-            delta: ob.greeks?.delta ? +ob.greeks.delta.toFixed(4) : 0,
-            gamma: ob.greeks?.gamma ? +ob.greeks.gamma.toFixed(6) : 0,
-            theta: ob.greeks?.theta ? +ob.greeks.theta.toFixed(4) : 0,
-            vega: ob.greeks?.vega ? +ob.greeks.vega.toFixed(4) : 0,
-            markPrice: ob.mark_price ? +(ob.mark_price * btcPrice).toFixed(2) : 0,
-            bestBid: ob.best_bid_price ? +(ob.best_bid_price * btcPrice).toFixed(2) : 0,
-            bestAsk: ob.best_ask_price ? +(ob.best_ask_price * btcPrice).toFixed(2) : 0,
-            volume: ob.stats?.volume || 0,
-            openInterest: ob.open_interest || 0,
-          };
-        } catch { callData = null; }
-      }
-
-      if (put) {
-        try {
-          const r = await fetch(`${DERIBIT_BASE}/get_order_book?instrument_name=${put.instrument_name}&depth=1`);
-          const d = await r.json();
-          const ob = d.result;
-          putData = {
-            instrument: put.instrument_name,
-            iv: ob.mark_iv ? +ob.mark_iv.toFixed(2) : 0,
-            delta: ob.greeks?.delta ? +ob.greeks.delta.toFixed(4) : 0,
-            gamma: ob.greeks?.gamma ? +ob.greeks.gamma.toFixed(6) : 0,
-            theta: ob.greeks?.theta ? +ob.greeks.theta.toFixed(4) : 0,
-            vega: ob.greeks?.vega ? +ob.greeks.vega.toFixed(4) : 0,
-            markPrice: ob.mark_price ? +(ob.mark_price * btcPrice).toFixed(2) : 0,
-            bestBid: ob.best_bid_price ? +(ob.best_bid_price * btcPrice).toFixed(2) : 0,
-            bestAsk: ob.best_ask_price ? +(ob.best_ask_price * btcPrice).toFixed(2) : 0,
-            volume: ob.stats?.volume || 0,
-            openInterest: ob.open_interest || 0,
-          };
-        } catch { putData = null; }
-      }
-
-      return {
-        strike,
-        isATM: Math.abs(strike - btcPrice) < (strikes[1] - strikes[0]) * 0.6,
-        call: callData,
-        put: putData,
-      };
-    })
-  );
-
-  return { chain: chain.filter(r => r.call || r.put), btcPrice };
+  return { chain, btcPrice };
 }
 
 // Get live ticker for a specific instrument
@@ -121,3 +97,4 @@ async function getOptionTicker(instrumentName) {
 }
 
 module.exports = { getExpiries, getOptionsChain, getOptionTicker };
+
