@@ -35,9 +35,18 @@ export default function PayoffChart({ legs, spot, sd }) {
   return (
     <div>
       <p>
-        Max profit: <b style={{ color: "#22c55e" }}>{money(maxProfit)}</b>{" · "}
-        Max loss: <b style={{ color: "#ef4444" }}>{money(maxLoss)}</b>{" · "}
-        Breakeven: <b>{breakevens.length ? breakevens.map(money).join(", ") : "None"}</b>
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+        {[
+            ["Max profit", money(maxProfit), "#22c55e"],
+            ["Max loss", money(maxLoss), "#ef4444"],
+            ["Breakeven", breakevens.map(money).join(" / ") || "None", "#facc15"],
+        ].map(([label, value, color]) => (
+            <div key={label} style={{ flex: "1 1 140px", background: "#0f172a", border: "1px solid #334155", borderRadius: "8px", padding: "0.75rem" }}>
+            <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{label}</div>
+            <div style={{ fontWeight: "bold", color }}>{value}</div>
+            </div>
+        ))}
+        </div>
       </p>
       <p style={{ minHeight: "1.2em" }}>
         {hover === null ? "Hover the chart to see P&L at expiry" : `BTC ${money(hover)} → P&L ${money(payoffAt(hover, legs))}`}

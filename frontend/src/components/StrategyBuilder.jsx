@@ -1,7 +1,9 @@
 import { useState } from "react";
 import PayoffChart from "./PayoffChart";
+import StrategyCards from "./StrategyCards";
 
 const box = { background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155", borderRadius: "6px", padding: "0.4rem" };
+const cell = { padding: "0.25rem" };
 
 export default function StrategyBuilder({ chain, spot, expiry }) {
   const [legs, setLegs] = useState([]);
@@ -14,6 +16,14 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
   }
   function updateLeg(id, field, value) {
     setLegs(legs.map(l => (l.id === id ? { ...l, [field]: value } : l)));
+  }
+
+  function loadPreset(preset) {
+    const at = chain.findIndex(r => r.strike === atm);
+    setLegs(preset.map(([side, type, offset, size = 1], i) => ({
+      id: Date.now() + i, side, type, quantity: size / 10,
+      strike: chain[Math.min(Math.max(at + offset, 0), chain.length - 1)].strike,
+    })));
   }
 
   // Buyers pay the ask, sellers receive the bid
@@ -32,25 +42,48 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
     <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "10px", padding: "1.25rem", marginBottom: "1.5rem" }}>
       <h3 style={{ marginTop: 0 }}>Strategy Builder</h3>
 
-      {legs.map((leg, i) => (
-        <div key={leg.id} style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.5rem" }}>
-          <select style={box} value={leg.side} onChange={e => updateLeg(leg.id, "side", e.target.value)}>
-            <option value="buy">Buy</option>
-            <option value="sell">Sell</option>
-          </select>
-          <select style={box} value={leg.type} onChange={e => updateLeg(leg.id, "type", e.target.value)}>
-            <option value="call">Call</option>
-            <option value="put">Put</option>
-          </select>
-          <select style={box} value={leg.strike} onChange={e => updateLeg(leg.id, "strike", Number(e.target.value))}>
-            {chain.map(r => <option key={r.strike} value={r.strike}>{r.strike}</option>)}
-          </select>
-          <input style={{ ...box, width: "80px" }} type="number" min="0.1" step="0.1" value={leg.quantity}
-            onChange={e => updateLeg(leg.id, "quantity", e.target.value)} />
-          <span>{priced[i].premium ? `$${priced[i].premium}` : "No quote"}</span>
-          <button style={box} onClick={() => setLegs(legs.filter(l => l.id !== leg.id))}>✕</button>
+      <StrategyCards onPick={loadPreset} />
+
+      {legs.length > 0 && (
+        <div style={{ overflowX: "auto", marginBottom: "0.75rem" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+            <thead>
+              <tr style={{ color: "#94a3b8", fontSize: "0.75rem" }}>
+                {["Buy/Sell", "Type", "Strike", "Qty (BTC)", "Premium", ""].map(h => <th key={h} style={{ padding: "0.25rem" }}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {legs.map((leg, i) => (
+                <tr key={leg.id}>
+                  <td style={cell}>
+                    <select style={{ ...box, color: leg.side === "buy" ? "#22c55e" : "#ef4444" }} value={leg.side} onChange={e => updateLeg(leg.id, "side", e.target.value)}>
+                      <option value="buy">Buy</option>
+                      <option value="sell">Sell</option>
+                    </select>
+                  </td>
+                  <td style={cell}>
+                    <select style={box} value={leg.type} onChange={e => updateLeg(leg.id, "type", e.target.value)}>
+                      <option value="call">Call</option>
+                      <option value="put">Put</option>
+                    </select>
+                  </td>
+                  <td style={cell}>
+                    <select style={box} value={leg.strike} onChange={e => updateLeg(leg.id, "strike", Number(e.target.value))}>
+                      {chain.map(r => <option key={r.strike} value={r.strike}>{r.strike}</option>)}
+                    </select>
+                  </td>
+                  <td style={cell}>
+                    <input style={{ ...box, width: "80px" }} type="number" min="0.1" step="0.1" value={leg.quantity}
+                      onChange={e => updateLeg(leg.id, "quantity", e.target.value)} />
+                  </td>
+                  <td style={cell}>{priced[i].premium ? `$${priced[i].premium}` : "No quote"}</td>
+                  <td style={cell}><button style={box} onClick={() => setLegs(legs.filter(l => l.id !== leg.id))}>✕</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
 
       <button style={box} onClick={addLeg} disabled={legs.length >= 4}>+ Add leg</button>
 
