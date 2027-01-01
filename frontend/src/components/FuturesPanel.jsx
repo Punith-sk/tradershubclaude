@@ -58,6 +58,7 @@ export default function FuturesPanel({ currentPrice, onTradeComplete }) {
     setLoading(true);
     setMessage(null);
     const res = await api.openFuturesPosition(direction, parseFloat(quantity), symbol);
+    if (onTradeComplete) onTradeComplete();
     if (res.status === "success") {
       setMessage({ type: "success", text: res.message });
       setQuantity("");
@@ -112,7 +113,7 @@ export default function FuturesPanel({ currentPrice, onTradeComplete }) {
     : "0.00";
   const liqLong = selectedPrice ? (selectedPrice * (1 - 1 / 10 + 0.005)).toFixed(2) : "-";
   const liqShort = selectedPrice ? (selectedPrice * (1 + 1 / 10 - 0.005)).toFixed(2) : "-";
-  const hasOpenForSymbol = positions.some((p) => p.symbol === symbol);
+  const openPos = positions.find((p) => p.symbol === symbol);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -182,19 +183,20 @@ export default function FuturesPanel({ currentPrice, onTradeComplete }) {
         )}
 
         <div className="trade-buttons">
-          <button className="buy-btn" onClick={() => handleOpen("LONG")} disabled={loading || hasOpenForSymbol}>
+          <button className="buy-btn" onClick={() => handleOpen("LONG")} disabled={loading || openPos?.direction === "SHORT"}>
             {loading ? "..." : "LONG"}
           </button>
-          <button className="sell-btn" onClick={() => handleOpen("SHORT")} disabled={loading || hasOpenForSymbol}>
+          <button className="sell-btn" onClick={() => handleOpen("SHORT")} disabled={loading || openPos?.direction === "LONG"}>
             {loading ? "..." : "SHORT"}
           </button>
         </div>
 
-        {hasOpenForSymbol && (
+        {openPos && (
           <p style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.5rem", textAlign: "center" }}>
-            Close {symbol} position before opening new one
+            {openPos.direction} adds to your {symbol} position. Close it to go the other way.
           </p>
         )}
+
         {message && (
           <p className={message.type === "error" ? "error-msg" : "success-msg"}>
             {message.text}

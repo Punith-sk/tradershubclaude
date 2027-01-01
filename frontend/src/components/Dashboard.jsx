@@ -117,7 +117,10 @@ export default function Dashboard() {
         {/* 🔑 FuturesPanel notifies Dashboard when a trade completes */}
         <FuturesPanel
           currentPrice={livePrice}
-          onTradeComplete={() => setHistoryRefresh(p => p + 1)}
+          onTradeComplete={() => {
+            refresh();
+            setHistoryRefresh(p => p + 1);
+          }}
         />
         {/* 🔑 HistoryPanel listens for refreshTrigger */}
         <HistoryPanel refreshTrigger={historyRefresh} />
