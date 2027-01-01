@@ -94,7 +94,7 @@ async function openPosition(userId, direction, quantity, symbol = "BTCUSDT") {
       return { success: false, message: `Insufficient balance. Need $${averagingCost.toFixed(2)}` };
     }
 
-    existing.quantity = totalQty;
+    existing.quantity = Number(totalQty.toFixed(8));
     existing.entryPrice = newAvgEntry;
     existing.notionalValue = newNotional;
     existing.margin = newMargin;
