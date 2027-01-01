@@ -1,8 +1,9 @@
 import { useState } from "react";
+import PayoffChart from "./PayoffChart";
 
 const box = { background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155", borderRadius: "6px", padding: "0.4rem" };
 
-export default function StrategyBuilder({ chain }) {
+export default function StrategyBuilder({ chain, spot, expiry }) {
   const [legs, setLegs] = useState([]);
   if (!chain.length) return null;
 
@@ -23,6 +24,9 @@ export default function StrategyBuilder({ chain }) {
   });
   const valid = priced.every(l => l.premium > 0 && l.quantity >= 0.1);
   const net = priced.reduce((s, l) => s + (l.side === "buy" ? 1 : -1) * l.premium * l.quantity, 0);
+  const atmIv = chain.find(r => r.isATM)?.call?.iv || 0;
+  const years = Math.max(expiry - Date.now(), 0) / (365 * 24 * 60 * 60 * 1000);
+  const sd = spot * (atmIv / 100) * Math.sqrt(years);
 
   return (
     <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "10px", padding: "1.25rem", marginBottom: "1.5rem" }}>
@@ -57,6 +61,7 @@ export default function StrategyBuilder({ chain }) {
             : "Each leg needs a quote and a quantity of at least 0.1"}
         </p>
       )}
+      {legs.length > 0 && valid && <PayoffChart legs={priced} spot={spot} sd={sd} />}
     </div>
   );
 }

@@ -206,8 +206,8 @@ export default function OptionsChain() {
         )}
       </div>
 
-<StrategyBuilder key={selectedExpiry?.timestamp} chain={chain} />
-      
+<StrategyBuilder key={selectedExpiry?.timestamp} chain={chain} spot={btcPrice} expiry={selectedExpiry?.timestamp} />
+
 {/* Open Options Positions */}
 {openOptions.length > 0 && (
   <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "10px", padding: "1.25rem", marginBottom: "1.5rem" }}>
