@@ -2,6 +2,17 @@ import { useEffect, useState } from "react";
 import { api } from "../services/api";
 import StrategyBuilder from "./StrategyBuilder";
 
+// Open interest shown as a bar, scaled to the largest OI in the chain
+function OiCell({ oi = 0, max, side }) {
+  const call = side === "call";
+  return (
+    <td style={{ padding: "0.25rem", minWidth: "90px", position: "relative", textAlign: "center" }}>
+      <div style={{ position: "absolute", top: "20%", bottom: "20%", [call ? "right" : "left"]: 0, width: `${(oi / max) * 100}%`, background: call ? "rgba(239,68,68,0.35)" : "rgba(34,197,94,0.35)", borderRadius: call ? "4px 0 0 4px" : "0 4px 4px 0" }} />
+      <span style={{ position: "relative" }}>{oi ? oi.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "-"}</span>
+    </td>
+  );
+}
+
 export default function OptionsChain() {
   const [expiries, setExpiries] = useState([]);
   const [selectedExpiry, setSelectedExpiry] = useState(null);
@@ -83,6 +94,8 @@ export default function OptionsChain() {
   const thStyle = { padding: "0.5rem", color: "#64748b", fontSize: "0.75rem", fontWeight: "500", textAlign: "right", borderBottom: "1px solid #1e293b" };
   const tdStyle = { padding: "0.4rem 0.5rem", fontSize: "0.8rem", textAlign: "right" };
 
+  const maxOi = Math.max(...chain.flatMap(r => [r.call?.openInterest || 0, r.put?.openInterest || 0]), 1);
+
   return (
     <div style={{ padding: "1rem" }}>
       <div style={{ marginBottom: "1rem" }}>
@@ -126,7 +139,7 @@ export default function OptionsChain() {
         {loading ? (
           <div style={{ padding: "3rem", textAlign: "center", color: "#64748b" }}>Loading options chain...</div>
         ) : (
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "800px" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "1000px" }}>
             <thead>
               <tr style={{ background: "#0f172a" }}>
                 {/* CALLS */}
@@ -138,7 +151,9 @@ export default function OptionsChain() {
                 <th style={thStyle}>Bid</th>
                 <th style={{ ...thStyle, color: "#22c55e" }}>CALL</th>
                 {/* STRIKE */}
+                <th style={thStyle}>Call OI</th>
                 <th style={{ ...thStyle, textAlign: "center", color: "#f59e0b", fontSize: "0.85rem" }}>STRIKE</th>
+                <th style={thStyle}>Put OI</th>
                 {/* PUTS */}
                 <th style={{ ...thStyle, color: "#ef4444" }}>PUT</th>
                 <th style={thStyle}>Bid</th>
@@ -176,12 +191,14 @@ export default function OptionsChain() {
                     <td style={{ ...tdStyle, color: "#22c55e", fontWeight: "500" }}>${row.call?.markPrice || "-"}</td>
 
                     {/* STRIKE */}
+                    <OiCell oi={row.call?.openInterest} max={maxOi} side="call" />
                     <td style={{ ...tdStyle, textAlign: "center", background: strikeBg, color: isATM ? "#f59e0b" : "#f8fafc", fontWeight: isATM ? "bold" : "normal", fontSize: isATM ? "0.85rem" : "0.8rem" }}>
                       {row.strike.toLocaleString()}
                       {isATM && <div style={{ fontSize: "0.6rem", color: "#f59e0b" }}>ATM</div>}
                     </td>
 
                     {/* PUT side */}
+                    <OiCell oi={row.put?.openInterest} max={maxOi} side="put" />
                     <td style={{ ...tdStyle, color: "#ef4444", fontWeight: "500" }}>${row.put?.markPrice || "-"}</td>
                     <td style={{ ...tdStyle, color: "#94a3b8" }}>${row.put?.bestBid || "-"}</td>
                     <td style={{ ...tdStyle, color: "#f8fafc" }}>${row.put?.bestAsk || "-"}</td>
