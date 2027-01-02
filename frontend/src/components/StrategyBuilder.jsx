@@ -1,12 +1,14 @@
 import { useState } from "react";
 import PayoffChart from "./PayoffChart";
 import StrategyCards from "./StrategyCards";
+import PnlTable from "./PnlTable";
 
 const box = { background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155", borderRadius: "6px", padding: "0.4rem" };
 const cell = { padding: "0.25rem" };
 
 export default function StrategyBuilder({ chain, spot, expiry }) {
   const [legs, setLegs] = useState([]);
+  const [tab, setTab] = useState("Payoff Chart");
   if (!chain.length) return null;
 
   const atm = (chain.find(r => r.isATM) || chain[0]).strike;
@@ -94,7 +96,19 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
             : "Each leg needs a quote and a quantity of at least 0.1"}
         </p>
       )}
-      {legs.length > 0 && valid && <PayoffChart legs={priced} spot={spot} sd={sd} />}
+      {legs.length > 0 && valid && (
+        <>
+            <div style={{ display: "flex", gap: "0.5rem", margin: "0.75rem 0" }}>
+            {["Payoff Chart", "P&L Table"].map(t => (
+                <button key={t} onClick={() => setTab(t)}
+                style={{ ...box, cursor: "pointer", borderColor: t === tab ? "#f59e0b" : "#334155" }}>{t}</button>
+            ))}
+            </div>
+            {tab === "Payoff Chart"
+            ? <PayoffChart legs={priced} spot={spot} sd={sd} />
+            : <PnlTable legs={priced} spot={spot} />}
+        </>
+      )}
     </div>
   );
 }

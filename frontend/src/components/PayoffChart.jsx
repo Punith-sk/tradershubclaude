@@ -34,23 +34,18 @@ export default function PayoffChart({ legs, spot, sd }) {
 
   return (
     <div>
-      <p>
-        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
+      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", margin: "0.75rem 0" }}>
         {[
-            ["Max profit", money(maxProfit), "#22c55e"],
-            ["Max loss", money(maxLoss), "#ef4444"],
-            ["Breakeven", breakevens.map(money).join(" / ") || "None", "#facc15"],
+          ["Max profit", money(maxProfit), "#22c55e"],
+          ["Max loss", money(maxLoss), "#ef4444"],
+          ["Breakeven", breakevens.map(money).join(" / ") || "None", "#facc15"],
         ].map(([label, value, color]) => (
-            <div key={label} style={{ flex: "1 1 140px", background: "#0f172a", border: "1px solid #334155", borderRadius: "8px", padding: "0.75rem" }}>
+          <div key={label} style={{ flex: "1 1 140px", background: "#0f172a", border: "1px solid #334155", borderRadius: "8px", padding: "0.75rem" }}>
             <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{label}</div>
             <div style={{ fontWeight: "bold", color }}>{value}</div>
-            </div>
+          </div>
         ))}
-        </div>
-      </p>
-      <p style={{ minHeight: "1.2em" }}>
-        {hover === null ? "Hover the chart to see P&L at expiry" : `BTC ${money(hover)} → P&L ${money(payoffAt(hover, legs))}`}
-      </p>
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <clipPath id="profit"><rect x="0" y="0" width={W} height={py(0)} /></clipPath>
         <clipPath id="loss"><rect x="0" y={py(0)} width={W} height={H - py(0)} /></clipPath>
@@ -97,7 +92,21 @@ export default function PayoffChart({ legs, spot, sd }) {
             <text x={px(b)} y={i % 2 ? T + 24 : T + 12} fontSize="10" textAnchor="middle">BE {b.toFixed(0)}</text>
           </g>
         ))}
-        {hover !== null && <circle cx={px(hover)} cy={py(payoffAt(hover, legs))} r="4" fill="#f8fafc" />}
+        {hover !== null && (() => {
+          const pnl = payoffAt(hover, legs);
+          const color = pnl >= 0 ? "#22c55e" : "#ef4444";
+          const move = now ? ` (${(((hover - now) / now) * 100).toFixed(1)}%)` : "";
+          const bx = Math.min(Math.max(px(hover) - 75, L), W - R - 150); // keep box inside chart
+          return (
+            <g pointerEvents="none">
+              <line x1={px(hover)} x2={px(hover)} y1={T} y2={H - B} stroke="#e2e8f0" strokeDasharray="2" />
+              <circle cx={px(hover)} cy={py(pnl)} r="4" fill={color} />
+              <rect x={bx} y={H - B - 48} width="150" height="40" rx="4" fill="#0f172a" stroke={color} />
+              <text x={bx + 8} y={H - B - 32} fill="#e2e8f0" fontSize="11">BTC {hover.toFixed(0)}{move}</text>
+              <text x={bx + 8} y={H - B - 16} fill={color} fontSize="11" fontWeight="bold">{pnl >= 0 ? "Profit" : "Loss"}: {money(pnl)}</text>
+            </g>
+          );
+        })()}
       </svg>
     </div>
   );
