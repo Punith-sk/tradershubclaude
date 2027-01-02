@@ -2,6 +2,7 @@ import { useState } from "react";
 import PayoffChart from "./PayoffChart";
 import StrategyCards from "./StrategyCards";
 import PnlTable from "./PnlTable";
+import Greeks from "./Greeks";
 
 const box = { background: "#0f172a", color: "#e2e8f0", border: "1px solid #334155", borderRadius: "6px", padding: "0.4rem" };
 const cell = { padding: "0.25rem" };
@@ -99,14 +100,15 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
       {legs.length > 0 && valid && (
         <>
             <div style={{ display: "flex", gap: "0.5rem", margin: "0.75rem 0" }}>
-            {["Payoff Chart", "P&L Table"].map(t => (
+            {["Payoff Chart", "P&L Table", "Greeks"].map(t => (
                 <button key={t} onClick={() => setTab(t)}
                 style={{ ...box, cursor: "pointer", borderColor: t === tab ? "#f59e0b" : "#334155" }}>{t}</button>
             ))}
             </div>
-            {tab === "Payoff Chart"
-            ? <PayoffChart legs={priced} spot={spot} sd={sd} />
-            : <PnlTable legs={priced} spot={spot} />}
+            {tab === "Payoff Chart" && <PayoffChart legs={priced} spot={spot} sd={sd} />}
+            {tab === "P&L Table" && <PnlTable legs={priced} spot={spot} />}
+            {tab === "Greeks" && <Greeks legs={priced} chain={chain} spot={spot} expiry={expiry} />}
+
         </>
       )}
     </div>
