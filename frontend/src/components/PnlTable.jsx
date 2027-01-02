@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { payoffAt } from "../utils/payoff";
+import { pnlBeforeExpiry } from "../utils/pricing";
 
 const cell = { padding: "0.5rem 0.75rem", borderBottom: "1px solid #334155" };
 
-export default function PnlTable({ legs, spot }) {
+const money = n => `${n <= -0.005 ? "-" : ""}$${Math.abs(n).toFixed(2)}`;
+const colour = n => (n >= 0 ? "#22c55e" : "#ef4444");
+
+export default function PnlTable({ legs, spot, yearsLeft }) {
   const [step, setStep] = useState(1000);
   const now = Math.round(Number(spot)) || legs[0].strike;
 
@@ -26,19 +30,22 @@ export default function PnlTable({ legs, spot }) {
           <tr style={{ color: "#94a3b8", fontSize: "0.75rem" }}>
             <th style={{ ...cell, textAlign: "left" }}>BTC price</th>
             <th style={{ ...cell, textAlign: "right" }}>Move</th>
-            <th style={{ ...cell, textAlign: "right" }}>P&L on expiry</th>
+            <th style={{ ...cell, textAlign: "right" }}>On target date</th>
+            <th style={{ ...cell, textAlign: "right" }}>On expiry</th>
           </tr>
         </thead>
         <tbody>
           {prices.map(price => {
             const pnl = payoffAt(price, legs);
+            const target = legs.every(l => l.iv > 0) ? pnlBeforeExpiry(price, legs, yearsLeft) : null;
             return (
               <tr key={price} style={{ background: price === now ? "rgba(245, 158, 11, 0.15)" : "transparent" }}>
                 <td style={cell}>{price}{price === now && " (current)"}</td>
                 <td style={{ ...cell, textAlign: "right", color: "#94a3b8" }}>{(((price - now) / now) * 100).toFixed(1)}%</td>
-                <td style={{ ...cell, textAlign: "right", color: pnl >= 0 ? "#22c55e" : "#ef4444" }}>
-                  {pnl < 0 ? "-" : ""}${Math.abs(pnl).toFixed(2)}
+                <td style={{ ...cell, textAlign: "right", color: target === null ? "#94a3b8" : colour(target) }}>
+                  {target === null ? "-" : money(target)}
                 </td>
+                <td style={{ ...cell, textAlign: "right", color: colour(pnl) }}>{money(pnl)}</td>
               </tr>
             );
           })}

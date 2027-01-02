@@ -10,6 +10,7 @@ const cell = { padding: "0.25rem" };
 export default function StrategyBuilder({ chain, spot, expiry }) {
   const [legs, setLegs] = useState([]);
   const [tab, setTab] = useState("Payoff Chart");
+  const [ahead, setAhead] = useState(0); // 0 = today, 1 = expiry
   if (!chain.length) return null;
 
   const atm = (chain.find(r => r.isATM) || chain[0]).strike;
@@ -33,13 +34,16 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
   const priced = legs.map(l => {
     const quote = chain.find(r => r.strike === l.strike)?.[l.type];
     const premium = (l.side === "buy" ? quote?.bestAsk : quote?.bestBid) || 0;
-    return { ...l, premium, quantity: Number(l.quantity) };
+    return { ...l, premium, iv: quote?.iv || 0, quantity: Number(l.quantity) };
   });
   const valid = priced.every(l => l.premium > 0 && l.quantity >= 0.1);
   const net = priced.reduce((s, l) => s + (l.side === "buy" ? 1 : -1) * l.premium * l.quantity, 0);
   const atmIv = chain.find(r => r.isATM)?.call?.iv || 0;
   const years = Math.max(expiry - Date.now(), 0) / (365 * 24 * 60 * 60 * 1000);
   const sd = spot * (atmIv / 100) * Math.sqrt(years);
+  const yearsLeft = years * (1 - ahead);
+  const targetDate = new Date(Date.now() + ahead * Math.max(expiry - Date.now(), 0))
+    .toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   return (
     <div style={{ background: "#1e293b", border: "1px solid #334155", borderRadius: "10px", padding: "1.25rem", marginBottom: "1.5rem" }}>
@@ -105,8 +109,14 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
                 style={{ ...box, cursor: "pointer", borderColor: t === tab ? "#f59e0b" : "#334155" }}>{t}</button>
             ))}
             </div>
-            {tab === "Payoff Chart" && <PayoffChart legs={priced} spot={spot} sd={sd} chain={chain} />}
-            {tab === "P&L Table" && <PnlTable legs={priced} spot={spot} />}
+            {tab !== "Greeks" && (
+              <label style={{ display: "block", margin: "0.5rem 0", color: "#94a3b8", fontSize: "0.8rem" }}>
+                Target date: <b style={{ color: "#38bdf8" }}>{targetDate}</b>
+                <input type="range" min="0" max="1" step="0.01" value={ahead} onChange={e => setAhead(Number(e.target.value))} style={{ display: "block", width: "100%" }} />
+              </label>
+            )}
+            {tab === "Payoff Chart" && <PayoffChart legs={priced} spot={spot} sd={sd} chain={chain} yearsLeft={yearsLeft} />}
+            {tab === "P&L Table" && <PnlTable legs={priced} spot={spot} yearsLeft={yearsLeft} />}
             {tab === "Greeks" && <Greeks legs={priced} chain={chain} spot={spot} expiry={expiry} />}
 
         </>

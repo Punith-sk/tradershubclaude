@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { analyze, payoffAt } from "../utils/payoff";
+import { pnlBeforeExpiry } from "../utils/pricing";
 
 const money = n => (n === Infinity || n === -Infinity ? "Unlimited" : `${n < 0 ? "-" : ""}$${Math.abs(n).toFixed(2)}`);
 const W = 600, H = 300, L = 60, R = 15, T = 40, B = 30;
 
-export default function PayoffChart({ legs, spot, sd, chain = [] }) {
+export default function PayoffChart({ legs, spot, sd, chain = [], yearsLeft }) {
   const [hover, setHover] = useState(null);
   const { maxProfit, maxLoss, breakevens } = analyze(legs);
   const now = Number(spot) || null;
@@ -17,8 +18,18 @@ export default function PayoffChart({ legs, spot, sd, chain = [] }) {
   const xs = [lo, ...key, hi].sort((a, b) => a - b);
   const ys = xs.map(x => payoffAt(x, legs));
 
-  const pad = (Math.max(...ys, 0) - Math.min(...ys, 0)) * 0.1 || 1;
-  const top = Math.max(...ys, 0) + pad, bottom = Math.min(...ys, 0) - pad;
+  // Target date curve is smooth, so it needs many points
+  const showTarget = legs.every(l => l.iv > 0) && yearsLeft >= 0;
+  const curve = showTarget
+    ? Array.from({ length: 81 }, (_, i) => {
+        const x = lo + (i / 80) * (hi - lo);
+        return [x, pnlBeforeExpiry(x, legs, yearsLeft)];
+      })
+    : [];
+  const values = [...ys, ...curve.map(c => c[1]), 0];
+
+  const pad = (Math.max(...values) - Math.min(...values)) * 0.1 || 1;
+  const top = Math.max(...values) + pad, bottom = Math.min(...values) - pad;
   const px = x => L + ((x - lo) / (hi - lo)) * (W - L - R);
   const py = y => T + ((top - y) / (top - bottom)) * (H - T - B);
   const line = xs.map((x, i) => `${px(x)},${py(ys[i])}`).join(" ");
@@ -106,6 +117,9 @@ export default function PayoffChart({ legs, spot, sd, chain = [] }) {
             <text x={px(now)} y={T - 28} fill="#f59e0b" fontSize="10" textAnchor="middle">BTC {now.toFixed(0)}</text>
           </g>
         )}
+        {showTarget && (
+          <polyline fill="none" stroke="#38bdf8" strokeWidth="2" points={curve.map(([x, y]) => `${px(x)},${py(y)}`).join(" ")} />
+        )}
         {breakevens.map((b, i) => (
           <g key={b} fill="#facc15">
             <line x1={px(b)} x2={px(b)} y1={T} y2={H - B} stroke="#facc15" strokeDasharray="3" />
@@ -122,9 +136,10 @@ export default function PayoffChart({ legs, spot, sd, chain = [] }) {
             <g pointerEvents="none">
               <line x1={px(hover)} x2={px(hover)} y1={T} y2={H - B} stroke="#e2e8f0" strokeDasharray="2" />
               <circle cx={px(hover)} cy={py(pnl)} r="4" fill={color} />
-              <rect x={bx} y={H - B - 48} width="150" height="40" rx="4" fill="#0f172a" stroke={color} />
-              <text x={bx + 8} y={H - B - 32} fill="#e2e8f0" fontSize="11">BTC {hover.toFixed(0)}{move}</text>
-              <text x={bx + 8} y={H - B - 16} fill={color} fontSize="11" fontWeight="bold">{pnl >= 0 ? "Profit" : "Loss"}: {money(pnl)}</text>
+              <rect x={bx} y={H - B - 64} width="150" height="56" rx="4" fill="#0f172a" stroke={color} />
+              <text x={bx + 8} y={H - B - 48} fill="#e2e8f0" fontSize="11">BTC {hover.toFixed(0)}{move}</text>
+              <text x={bx + 8} y={H - B - 16} fill={color} fontSize="11" fontWeight="bold">On expiry: {money(pnl)}</text>
+              {showTarget && <text x={bx + 8} y={H - B - 32} fill="#38bdf8" fontSize="11">Target date: {money(pnlBeforeExpiry(hover, legs, yearsLeft))}</text>}
             </g>
           );
         })()}
