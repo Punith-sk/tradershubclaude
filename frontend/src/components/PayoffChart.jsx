@@ -4,7 +4,7 @@ import { analyze, payoffAt } from "../utils/payoff";
 const money = n => (n === Infinity || n === -Infinity ? "Unlimited" : `${n < 0 ? "-" : ""}$${Math.abs(n).toFixed(2)}`);
 const W = 600, H = 300, L = 60, R = 15, T = 40, B = 30;
 
-export default function PayoffChart({ legs, spot, sd }) {
+export default function PayoffChart({ legs, spot, sd, chain = [] }) {
   const [hover, setHover] = useState(null);
   const { maxProfit, maxLoss, breakevens } = analyze(legs);
   const now = Number(spot) || null;
@@ -24,6 +24,16 @@ export default function PayoffChart({ legs, spot, sd }) {
   const line = xs.map((x, i) => `${px(x)},${py(ys[i])}`).join(" ");
   const area = `${px(lo)},${py(0)} ${line} ${px(hi)},${py(0)}`;
   const steps = [0, 0.25, 0.5, 0.75, 1];
+
+  // Open interest bars: only strikes inside the visible price range
+  const visible = chain.filter(r => r.strike >= lo && r.strike <= hi);
+  const maxOi = Math.max(...visible.flatMap(r => [r.call?.openInterest || 0, r.put?.openInterest || 0]), 1);
+  const barH = oi => ((oi || 0) / maxOi) * (H - T - B) * 0.45;
+  const gap = Math.min(...visible.slice(1).map((r, i) => px(r.strike) - px(visible[i].strike)), 20);
+  const barW = Math.max(gap * 0.4, 1);
+  const near = hover === null || !visible.length
+    ? null
+    : visible.reduce((a, b) => (Math.abs(b.strike - hover) < Math.abs(a.strike - hover) ? b : a));
 
   function onMove(e) {
     const box = e.currentTarget.getBoundingClientRect();
@@ -46,6 +56,10 @@ export default function PayoffChart({ legs, spot, sd }) {
           </div>
         ))}
       </div>
+      <div style={{ fontSize: "0.75rem", color: "#94a3b8", minHeight: "1.2em" }}>
+        <span style={{ color: "#ef4444" }}>■</span> Call OI{near && `: ${near.call?.openInterest ?? 0}`}{"  "}
+        <span style={{ color: "#22c55e", marginLeft: "0.75rem" }}>■</span> Put OI{near && `: ${near.put?.openInterest ?? 0} at ${near.strike}`}
+      </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         <clipPath id="profit"><rect x="0" y="0" width={W} height={py(0)} /></clipPath>
         <clipPath id="loss"><rect x="0" y={py(0)} width={W} height={H - py(0)} /></clipPath>
@@ -60,6 +74,13 @@ export default function PayoffChart({ legs, spot, sd }) {
             </g>
           );
         })}
+
+        {visible.map(r => (
+          <g key={r.strike} opacity={near?.strike === r.strike ? 0.7 : 0.3}>
+            <rect x={px(r.strike) - barW} y={H - B - barH(r.call?.openInterest)} width={barW} height={barH(r.call?.openInterest)} fill="#ef4444" />
+            <rect x={px(r.strike)} y={H - B - barH(r.put?.openInterest)} width={barW} height={barH(r.put?.openInterest)} fill="#22c55e" />
+          </g>
+        ))}
 
         {marks.length > 0 && (
           <rect x={px(Math.max(now - sd, lo))} y={T} width={px(now + sd) - px(Math.max(now - sd, lo))} height={H - T - B} fill="#94a3b8" opacity="0.08" />

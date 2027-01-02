@@ -105,7 +105,7 @@ export default function StrategyBuilder({ chain, spot, expiry }) {
                 style={{ ...box, cursor: "pointer", borderColor: t === tab ? "#f59e0b" : "#334155" }}>{t}</button>
             ))}
             </div>
-            {tab === "Payoff Chart" && <PayoffChart legs={priced} spot={spot} sd={sd} />}
+            {tab === "Payoff Chart" && <PayoffChart legs={priced} spot={spot} sd={sd} chain={chain} />}
             {tab === "P&L Table" && <PnlTable legs={priced} spot={spot} />}
             {tab === "Greeks" && <Greeks legs={priced} chain={chain} spot={spot} expiry={expiry} />}
 
